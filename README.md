@@ -69,18 +69,12 @@ services:
       POSTGRES_DB: observe
     volumes:
       - postgres-data:/var/lib/postgresql
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U observe -d observe']
-      interval: 5s
-      timeout: 5s
-      retries: 10
 
   observe:
     image: ghcr.io/montejojorge/unofficial-selfhosted-nestjs-observe:${OBSERVE_VERSION:-latest}
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
+      - postgres
     environment:
       DATABASE_HOST: postgres
       DATABASE_PORT: 5432
