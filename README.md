@@ -54,18 +54,65 @@ The image is published to the GitHub Container Registry as
 `ghcr.io/montejojorge/unofficial-selfhosted-nestjs-observe` (tags `latest` and each version). It runs the API and
 serves the dashboard from the same port.
 
+In an empty folder, create a `docker-compose.yml`:
+
+```yaml
+name: observe
+
+services:
+  postgres:
+    image: postgres:18.6-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: observe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: observe
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U observe -d observe']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  observe:
+    image: ghcr.io/montejojorge/unofficial-selfhosted-nestjs-observe:${OBSERVE_VERSION:-latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_HOST: postgres
+      DATABASE_PORT: 5432
+      DATABASE_USER: observe
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      DATABASE_NAME: observe
+      RETENTION_DAYS: ${RETENTION_DAYS:-14}
+      AGGREGATE_RETENTION_DAYS: ${AGGREGATE_RETENTION_DAYS:-90}
+      UPDATE_CHECK: ${UPDATE_CHECK:-true}
+      AUTH_PASSWORD: ${AUTH_PASSWORD:-}
+    ports:
+      - '${OBSERVE_PORT:-3000}:3000'
+
+volumes:
+  postgres-data:
+```
+
+Next to it, create a `.env` with a long random password (for example `openssl rand -hex 32`). The other
+variables below are optional:
+
 ```sh
-mkdir observe && cd observe
-curl -fsSLO https://raw.githubusercontent.com/MontejoJorge/unofficial-selfhosted-nestjs-observe/main/deploy/docker-compose.yml
-curl -fsSL -o .env https://raw.githubusercontent.com/MontejoJorge/unofficial-selfhosted-nestjs-observe/main/deploy/.env.example
-# set POSTGRES_PASSWORD in .env, then:
+POSTGRES_PASSWORD=change-me
+```
+
+Then start it:
+
+```sh
 docker compose up -d
 ```
 
-Prefer to copy them by hand? Save [`deploy/docker-compose.yml`](deploy/docker-compose.yml) as
-`docker-compose.yml` and [`deploy/.env.example`](deploy/.env.example) as `.env` in an empty folder.
-
-Open the dashboard at **http://localhost:3000**. Migrations run on start. `docker compose down` stops
+The same files live in [`deploy/`](deploy) ([`docker-compose.yml`](deploy/docker-compose.yml) and
+[`.env.example`](deploy/.env.example)). Open the dashboard at **http://localhost:3000**. Migrations run on start. `docker compose down` stops
 the stack and keeps the data (`down -v` deletes it).
 
 | Variable                   | Default  | Description                                            |
